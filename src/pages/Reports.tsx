@@ -6,6 +6,7 @@ import { availability, downtimeHours, mtbf, mttr } from '../lib/kpi';
 import { avgResponse, areaOfAsset, makeSchedOf, responseHours } from '../lib/schedule';
 import { SCHEDULE_TEXT } from '../config/schedules';
 import { assetLabel, hrs } from '../lib/ui';
+import { formatCLP, sumNum } from '../lib/format';
 import { areaAndDescendants, areaOptions, areaLabel } from '../lib/areas';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -20,7 +21,7 @@ export default function Reports() {
   const inArea = (assetId: string) => !area || areaAndDescendants(area, data.areas).has(areaOfAsset(assetId, data.assets) ?? '');
   const fs = data.failures.filter((f) => { const d = new Date(f.creado); return d >= f0 && d <= t0 && inArea(f.asset_id); });
   const M = mttr(fs, schedOf), B = mtbf(fs, f0, t0, now, schedOf), D = availability(B, M), R = avgResponse(fs, schedOf);
-  const costOf = (fid: string) => data.cost_docs.filter((c) => c.failure_id === fid).reduce((s, c) => s + c.monto, 0);
+  const costOf = (fid: string) => sumNum(data.cost_docs.filter((c) => c.failure_id === fid), (c) => c.monto);
 
   const rows = data.assets.map((a) => {
     const x = fs.filter((f) => f.asset_id === a.id);
@@ -51,11 +52,11 @@ export default function Reports() {
         <div className="card kpi"><div className="v">{hrs(R)}</div><div className="l">Respuesta Mantención (h hábiles)</div></div>
         <div className="card kpi"><div className="v">{D == null ? '—' : `${D.toFixed(1)}%`}</div><div className="l">Disponibilidad</div></div>
         <div className="card kpi"><div className="v">{hrs(rows.reduce((s, r) => s + r.down, 0))}</div><div className="l">Horas detenidas (hábiles)</div></div>
-        <div className="card kpi"><div className="v">${rows.reduce((s, r) => s + r.cost, 0).toLocaleString('es-CL')}</div><div className="l">Costo</div></div>
+        <div className="card kpi"><div className="v">{formatCLP(sumNum(rows, (r) => r.cost))}</div><div className="l">Costo</div></div>
       </div>
       <div className="card"><h2>Pareto de fallas por activo</h2>
         <table className="stack"><thead><tr><th>Activo</th><th>Fallas</th><th>% acum.</th><th>Detención</th><th>MTTR</th><th title="Requiere al menos 2 fallas con detención en el equipo">MTBF</th><th title="Horas hábiles entre el reporte y el inicio de la solución">Respuesta</th><th>Costo</th></tr></thead><tbody>
-          {rows.map((r) => { acc += r.n; return <tr key={r.a.id}><td>{assetLabel(r.a)}</td><td>{r.n}</td><td><div className="bar" style={{ minWidth: 80 }}><i style={{ width: `${(acc / totalN) * 100}%` }} /></div>{((acc / totalN) * 100).toFixed(0)}%</td><td>{hrs(r.down)}</td><td>{hrs(r.mttr)}</td><td>{hrs(r.mtbf)}</td><td>{hrs(r.resp)}</td><td>${r.cost.toLocaleString('es-CL')}</td></tr>; })}
+          {rows.map((r) => { acc += r.n; return <tr key={r.a.id}><td>{assetLabel(r.a)}</td><td>{r.n}</td><td><div className="bar" style={{ minWidth: 80 }}><i style={{ width: `${(acc / totalN) * 100}%` }} /></div>{((acc / totalN) * 100).toFixed(0)}%</td><td>{hrs(r.down)}</td><td>{hrs(r.mttr)}</td><td>{hrs(r.mtbf)}</td><td>{hrs(r.resp)}</td><td>{formatCLP(r.cost)}</td></tr>; })}
           {!rows.length && <tr><td className="muted">Sin fallas en el periodo.</td></tr>}
         </tbody></table>
         <p className="muted" style={{ marginTop: 8 }}>Todas las horas son <b>hábiles</b> según el horario de cada área. {SCHEDULE_TEXT} No se consideran feriados. El MTBF se calcula solo en equipos con al menos 2 fallas con detención en el periodo; si no, se muestra «—».</p>

@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { KIND_LABEL, ORIGIN_LABEL, PIPELINE, STATUS, actionFor, canOperate, chosenQuote, isFinal, money, pendingFor } from '../lib/compras';
 import type { SolpedStatus } from '../lib/types';
 import { Badge, assetLabel, fmtDate } from '../lib/ui';
+import { sumNum, toNum } from '../lib/format';
 
 type View = 'curso' | 'todas' | SolpedStatus;
 const ACTION_TXT = { aprobar_solped: 'Te toca aprobar', registrar_oc: 'Falta registrar la OC', aprobar_oc: 'Te toca aprobar la OC', cerrar: 'Falta factura y recepción' } as const;
@@ -24,8 +25,8 @@ export default function Compras() {
       && (!text || `${s.numero} ${s.titulo} ${s.oc_numero} ${s.factura_numero} ${s.cotizaciones.map((c) => c.proveedor).join(' ')}`.toLowerCase().includes(text)))
     .sort((a, b) => b.creado.localeCompare(a.creado));
   const enCurso = data.solpeds.filter((s) => !isFinal(s.estado));
-  const montoSolped = (s: (typeof data.solpeds)[number]) => s.oc_monto ?? chosenQuote(s)?.monto ?? (s.cotizaciones.length ? Math.min(...s.cotizaciones.map((c) => c.monto)) : 0);
-  const montoCurso = enCurso.reduce((t, s) => t + montoSolped(s), 0);
+  const montoSolped = (s: (typeof data.solpeds)[number]) => toNum(s.oc_monto ?? chosenQuote(s)?.monto ?? (s.cotizaciones.length ? Math.min(...s.cotizaciones.map((c) => toNum(c.monto))) : 0));
+  const montoCurso = sumNum(enCurso, montoSolped);
 
   return (
     <>

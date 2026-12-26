@@ -11,6 +11,7 @@ import { uploadDoc, type Picked } from '../lib/docs';
 import { KIND_LABEL, ORIGIN_LABEL, STATUS, actionFor, approveOC, approveSolped, cancelSolped, canCancel, cheapest, chosenQuote, closePurchase, money, registerOC, rejectSolped, returnOC, type Result } from '../lib/compras';
 import type { Solped } from '../lib/types';
 import { Badge, assetLabel, fmt, fmtDate } from '../lib/ui';
+import { toNum } from '../lib/format';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -59,7 +60,7 @@ export default function CompraDetalle() {
       });
     } catch (e) { setBusy(false); setErr(e instanceof Error ? e.message : 'No se pudo subir el archivo.'); }
   };
-  const diff = s.oc_monto != null && Number(fa.monto) > 0 && Number(fa.monto) !== s.oc_monto;
+  const diff = s.oc_monto != null && toNum(fa.monto) > 0 && toNum(fa.monto) !== toNum(s.oc_monto);
 
   return (
     <>
@@ -105,7 +106,7 @@ export default function CompraDetalle() {
                 <p className="muted">Al aprobarla se envía al proveedor. Si algo no cuadra, devuélvela con el motivo.</p>
                 <div className="form">
                   <div className="oc-sum"><div><small>OC</small><b>{s.oc_numero}</b></div><div><small>Emitida</small><b>{fmtDate(s.oc_fecha)}</b></div><div><small>Monto</small><b>{money(s.oc_monto)}</b></div><div><small>Proveedor</small><b>{elegida?.proveedor ?? '—'}</b></div></div>
-                  {elegida && s.oc_monto !== elegida.monto && <div className="alert">El monto de la OC ({money(s.oc_monto)}) difiere de la cotización aprobada ({money(elegida.monto)}).</div>}
+                  {elegida && toNum(s.oc_monto) !== toNum(elegida.monto) && <div className="alert">El monto de la OC ({money(s.oc_monto)}) difiere de la cotización aprobada ({money(elegida.monto)}).</div>}
                   <DocLink path={s.oc_archivo} label="Ver la OC" />
                   <label className="f">Comentario<textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Opcional al aprobar; obligatorio al devolver" /></label>
                   <div className="row"><button className="btn accent" disabled={busy} onClick={() => void run(approveOC(s, me!.id, nota))}>Aprobar y enviar al proveedor</button><button className="btn danger" disabled={busy} onClick={() => void run(returnOC(s, me!.id, nota))}>Devolver</button></div>

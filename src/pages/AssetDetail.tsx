@@ -4,6 +4,7 @@ import { useApp } from '../lib/app';
 import { update } from '../lib/db';
 import { QrLabel } from './Labels';
 import { AssetBadge, FailBadge, SevBadge, fmt, hrs } from '../lib/ui';
+import { formatCLP, sumNum } from '../lib/format';
 import { mtbf, mttr } from '../lib/kpi';
 import { avgResponse, makeSchedOf } from '../lib/schedule';
 import type { AssetStatus } from '../lib/types';
@@ -18,7 +19,7 @@ export default function AssetDetail() {
   const children = data.assets.filter((x) => x.parent_id === a.id);
   const parent = data.assets.find((x) => x.id === a.parent_id);
   const owners = data.assignments.filter((x) => x.asset_id === a.id || (x.area_id && x.area_id === a.area_id)).map((x) => data.profiles.find((p) => p.id === x.profile_id)?.nombre).filter(Boolean);
-  const cost = data.cost_docs.filter((c) => fs.some((f) => f.id === c.failure_id)).reduce((s, c) => s + c.monto, 0);
+  const cost = sumNum(data.cost_docs.filter((c) => fs.some((f) => f.id === c.failure_id)), (c) => c.monto);
   const now = new Date(); const from = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
   const setStatus = async (estado: AssetStatus) => { await update('assets', a.id, { estado }); await reload(); };
 
@@ -41,7 +42,7 @@ export default function AssetDetail() {
             <div className="kpi"><div className="v">{hrs(mttr(fs, schedOf))}</div><div className="l">MTTR (h hábiles)</div></div>
             <div className="kpi"><div className="v">{hrs(mtbf(fs, from, now, now, schedOf))}</div><div className="l">MTBF (h hábiles)</div></div>
             <div className="kpi"><div className="v">{hrs(avgResponse(fs, schedOf))}</div><div className="l">Respuesta (h hábiles)</div></div>
-            <div className="kpi"><div className="v">${cost.toLocaleString('es-CL')}</div><div className="l">Costo fallas</div></div>
+            <div className="kpi"><div className="v">{formatCLP(cost)}</div><div className="l">Costo fallas</div></div>
           </div>
         </div>
       </div>
