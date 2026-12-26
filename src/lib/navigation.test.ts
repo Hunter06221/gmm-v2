@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { MOBILE_FIXED, NAV_GROUPS, barraMovil, filtrarMenu, masActivo, resolverActivo, rutaPermitida } from './navigation';
 
 describe('navigation (menú agrupado Fase 1)', () => {
-  it('tiene 7 grupos activos (Fase 3 agrega Recursos) sin enlaces a módulos futuros (/capex)', () => {
+  it('tiene 7 grupos activos (Fase 3 agrega Recursos) con Proyecciones CAPEX desde la Fase 5', () => {
     const urls = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to));
     expect(NAV_GROUPS).toHaveLength(7);
     expect(NAV_GROUPS.map((g) => g.id)).toEqual(['inicio', 'activos', 'correctiva', 'preventiva', 'recursos', 'gestion', 'admin']);
     expect(urls).toContain('/compras');
     expect(urls).toContain('/costos');
     expect(urls).toContain('/inventario');
-    expect(urls).not.toContain('/capex');
+    expect(urls).toContain('/capex');
   });
 
   it('permisos de rutas para los 6 roles según matriz aprobada', () => {
@@ -75,5 +75,20 @@ describe('navigation (menú agrupado Fase 1)', () => {
     expect(rutaPermitida('/inventario', ctx('supervisor'))).toBe(false);
     expect(rutaPermitida('/inventario/abc', ctx('supervisor'))).toBe(false);
     expect(resolverActivo('/inventario/abc')).toEqual({ groupId: 'recursos', to: '/inventario' });
+  });
+});
+
+describe('Fase 5 · Proyecciones CAPEX en el menú', () => {
+  const ctx = (rol: 'admin' | 'gerencia_operaciones' | 'jefe_mantencion' | 'planificador' | 'mantenimiento' | 'supervisor') => ({ rol, inboxEnabled: true });
+  const roles = ['admin', 'gerencia_operaciones', 'jefe_mantencion', 'planificador', 'mantenimiento', 'supervisor'] as const;
+  it('aparece en «Gestión y finanzas» entre Costos OPEX y Reportes para los 6 roles (Supervisor en solo lectura)', () => {
+    for (const r of roles) {
+      const g = filtrarMenu(ctx(r)).find((x) => x.id === 'gestion');
+      expect(g?.items.map((i) => i.to)).toEqual(r === 'supervisor' ? ['/costos', '/capex', '/reportes'] : ['/compras', '/costos', '/capex', '/reportes']);
+      expect(barraMovil(ctx(r)).mas.find((x) => x.id === 'gestion')?.items.map((i) => i.to)).toContain('/capex');
+      expect(rutaPermitida('/capex', ctx(r))).toBe(true);
+      expect(rutaPermitida('/capex/abc', ctx(r))).toBe(true);
+    }
+    expect(resolverActivo('/capex/abc')).toEqual({ groupId: 'gestion', to: '/capex' });
   });
 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { LogOut, Smartphone } from 'lucide-react';
 import { useApp } from './lib/app';
@@ -31,6 +31,10 @@ import { ABRIR_INSTALAR, instalada } from './components/InstallGuide';
 import Labels from './pages/Labels';
 import Inventory from './pages/Inventory';
 import InventoryDetail from './pages/InventoryDetail';
+
+// Proyecciones CAPEX (Fase 5): se carga solo al abrir /capex, en su propio chunk.
+const Capex = lazy(() => import('./pages/Capex'));
+const CapexDetail = lazy(() => import('./pages/CapexDetail'));
 
 export function App() {
   const { me, loading, signOut, data } = useApp();
@@ -74,6 +78,8 @@ export function App() {
           <Route path="/compras" element={solo('/compras', <Compras />)} />
           <Route path="/compras/nueva" element={solo('/compras/nueva', <CompraNueva />)} />
           <Route path="/compras/:id" element={solo('/compras/1', <CompraDetalle />)} />
+          <Route path="/capex" element={solo('/capex', <Suspense fallback={<div className="muted">Cargando…</div>}><Capex /></Suspense>)} />
+          <Route path="/capex/:id" element={solo('/capex', <Suspense fallback={<div className="muted">Cargando…</div>}><CapexDetail /></Suspense>)} />
           <Route path="/costos" element={solo('/costos', <Costs />)} />
           <Route path="/reportes" element={solo('/reportes', <Reports />)} />
           <Route path="/inventario" element={solo('/inventario', <Inventory />)} />

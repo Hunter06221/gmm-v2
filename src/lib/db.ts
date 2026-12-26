@@ -41,6 +41,23 @@ function normalizeRow<T extends TableName>(t: T, row: Tables[T]): Tables[T] {
     const r = row as Tables['inventory_movements'];
     return { ...r, cantidad: toNum(r.cantidad), valor_unitario: r.valor_unitario == null ? null : toNum(r.valor_unitario) } as Tables[T];
   }
+  if (t === 'capex_projects') {
+    const r = row as Tables['capex_projects'];
+    return { ...r, anio: toNum(r.anio), presupuesto_estimado: toNum(r.presupuesto_estimado), presupuesto_aprobado: r.presupuesto_aprobado == null ? null : toNum(r.presupuesto_aprobado) } as Tables[T];
+  }
+  if (t === 'capex_resources') {
+    const r = row as Tables['capex_resources'];
+    const n = (v: number | null | undefined) => (v == null ? null : toNum(v));
+    return { ...r, cantidad_planificada: toNum(r.cantidad_planificada), cantidad_consumida: toNum(r.cantidad_consumida), costo_unitario_est: n(r.costo_unitario_est), costo_unitario_real: n(r.costo_unitario_real) } as Tables[T];
+  }
+  if (t === 'capex_docs') {
+    const r = row as Tables['capex_docs'];
+    return { ...r, monto: toNum(r.monto) } as Tables[T];
+  }
+  if (t === 'capex_tasks') {
+    const r = row as Tables['capex_tasks'];
+    return { ...r, orden: toNum(r.orden) } as Tables[T];
+  }
   return row;
 }
 
@@ -48,6 +65,10 @@ function normalizeRow<T extends TableName>(t: T, row: Tables[T]): Tables[T] {
 export const INVENTORY_TABLES: TableName[] = ['inventory_items', 'inventory_movements'];
 /** Tablas de la Fase 4 (migración 0018): si aún no existen, la App sigue funcionando sin ellas. */
 export const PREVENTIVE_TABLES: TableName[] = ['work_order_comments', 'preventive_interventions'];
+/** Tablas de la Fase 5 (migración 0019, Proyecciones CAPEX): si aún no existen, la App sigue funcionando sin ellas. */
+export const CAPEX_TABLES: TableName[] = ['capex_projects', 'capex_tasks', 'capex_resources', 'capex_docs', 'capex_photos', 'capex_notes'];
+/** true si la base de datos todavía no tiene las tablas CAPEX (falta aplicar la migración 0019). */
+export let capexMissing = false;
 /** true si la base de datos todavía no tiene las tablas del inventario (falta aplicar la migración 0017). */
 export let inventoryMissing = false;
 /** ¿El error dice que la tabla no existe? (solo eso cuenta como «falta la migración»; un corte de red no). */
@@ -62,11 +83,12 @@ function loadStore(): Store {
       // Datos demo guardados antes de la Fase 3: se agregan las tablas nuevas vacías.
       st.inventory_items ??= []; st.inventory_movements ??= [];
       st.work_order_comments ??= []; st.preventive_interventions ??= [];
+      for (const t of CAPEX_TABLES) (st as Record<string, unknown>)[t] ??= [];
       return st;
     }
   } catch { /* storage no disponible */ }
   const s = buildSeed();
-  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [], work_order_comments: [], preventive_interventions: [] };
+  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [], work_order_comments: [], preventive_interventions: [], capex_projects: [], capex_tasks: [], capex_resources: [], capex_docs: [], capex_photos: [], capex_notes: [] };
   saveStore(st);
   return st;
 }
@@ -82,6 +104,7 @@ export async function list<T extends TableName>(t: T): Promise<Tables[T][]> {
       if (error) {
         if (INVENTORY_TABLES.includes(t) && esTablaFaltante(error)) { inventoryMissing = true; return []; }
         if (PREVENTIVE_TABLES.includes(t) && esTablaFaltante(error)) return [];
+        if (CAPEX_TABLES.includes(t) && esTablaFaltante(error)) { capexMissing = true; return []; }
         throw error;
       }
       const rows = (data ?? []) as Tables[T][];
@@ -89,6 +112,7 @@ export async function list<T extends TableName>(t: T): Promise<Tables[T][]> {
       if (rows.length < PAGE) break;
     }
     if (INVENTORY_TABLES.includes(t)) inventoryMissing = false;
+    if (CAPEX_TABLES.includes(t)) capexMissing = false;
     return out;
   }
   return ((loadStore()[t] ?? []) as Tables[T][]).map((r) => normalizeRow(t, r));

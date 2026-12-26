@@ -60,6 +60,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'gestion', label: 'Gestión y finanzas', items: [
     { to: '/compras', label: 'Compras', icon: 'ShoppingCart', visible: 'mantenimiento', match: ['/compras'] },
     { to: '/costos', label: 'Costos OPEX', icon: 'Wallet', visible: 'todos' },
+    { to: '/capex', label: 'Proyecciones CAPEX', icon: 'TrendingUp', visible: 'todos', match: ['/capex'] },
     { to: '/reportes', label: 'Reportes', icon: 'BarChart3', visible: 'todos' },
   ] },
   { id: 'admin', label: 'Administración', items: [
