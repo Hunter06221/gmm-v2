@@ -153,6 +153,7 @@ export interface ReportModel {
 const FREQ_LABELS: Record<string, string> = {
   semanal: 'Semanal',
   mensual: 'Mensual',
+  bimensual: 'Bimensual',
   trimestral: 'Trimestral',
   semestral: 'Semestral',
   anual: 'Anual',

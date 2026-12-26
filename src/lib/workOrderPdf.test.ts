@@ -110,3 +110,21 @@ describe('reglas de Fase 4', () => {
     expect(v.sin_valor).toBe(true);
   });
 });
+
+describe('fecha programada congelada en el informe PDF (ajustes prueba de fuego)', () => {
+  const base = { plan: { ...plan, proxima_fecha: '2027-01-07' }, asset, areas, profiles: [], comments: [], costs: [], movs: [], items: [] };
+  it('usa ot.fecha_programada aunque el plan ya haya avanzado a una fecha futura', () => {
+    const inf = construirInforme({ ...base, wo: { ...wo, fecha_programada: '2026-05-13' } });
+    expect(inf.ejecucion.programada).toBe('13-05-2026');
+  });
+  it('si la OT no tiene fecha congelada, usa la próxima fecha del plan', () => {
+    expect(construirInforme({ ...base, wo: { ...wo, fecha_programada: null } }).ejecucion.programada).toBe('07-01-2027');
+    expect(construirInforme({ ...base, wo }).ejecucion.programada).toBe('07-01-2027');
+  });
+  it('sin fecha congelada ni plan con fecha, indica «Sin fecha programada»', () => {
+    expect(construirInforme({ ...base, plan: { ...plan, proxima_fecha: null }, wo: { ...wo, fecha_programada: null } }).ejecucion.programada).toBe('Sin fecha programada');
+  });
+  it('muestra «Bimensual» cuando el plan tiene esa frecuencia', () => {
+    expect(construirInforme({ ...base, plan: { ...plan, frecuencia: 'bimensual', frecuencia_dias: 60 }, wo }).frecuencia).toBe('Bimensual');
+  });
+});

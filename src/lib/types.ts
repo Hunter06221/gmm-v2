@@ -5,7 +5,7 @@ export type FailureStatus = 'abierto' | 'en_revision' | 'gestion_compra' | 'resu
 export type FailureKind = 'falla' | 'hallazgo';
 export type WOType = 'correctivo' | 'preventivo';
 export type WOStatus = 'pendiente' | 'en_curso' | 'en_espera' | 'completada';
-export type PlanFrequency = 'semanal' | 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'imprevistos';
+export type PlanFrequency = 'semanal' | 'mensual' | 'bimensual' | 'trimestral' | 'semestral' | 'anual' | 'imprevistos';
 
 /** `aprueba_solped`: aprueba las SOLPED (Jefe de Mantenimiento). `aprueba_oc`: aprueba las órdenes de compra antes de enviarlas al proveedor. */
 export interface Profile { id: string; nombre: string; email: string; rol: Role; aprueba_solped?: boolean; aprueba_oc?: boolean }
@@ -39,6 +39,8 @@ export interface WorkOrder {
   /** Fase 4: cierre (quién realizó y qué se hizo), espera y informe PDF archivado. */
   completado_por?: string | null; resultado?: string; motivo_espera?: string; espera_desde?: string | null;
   informe_pdf_path?: string | null; informe_pdf_generado?: string | null;
+  /** Ajustes prueba de fuego (0021): fecha programada del plan al crear la OT, congelada para el informe PDF. */
+  fecha_programada?: string | null;
 }
 /** Comentario o evidencia de una orden de trabajo (hasta 3 fotos y 2 videos). */
 export interface WorkOrderComment {
