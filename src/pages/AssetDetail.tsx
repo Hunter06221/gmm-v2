@@ -2,6 +2,7 @@ import { Top } from '../components/Brand';
 import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { update } from '../lib/db';
+import { esGestor } from '../lib/roles';
 import { QrLabel } from './Labels';
 import { AssetBadge, FailBadge, SevBadge, fmt, hrs } from '../lib/ui';
 import { formatCLP, sumNum } from '../lib/format';
@@ -11,7 +12,8 @@ import type { AssetStatus } from '../lib/types';
 
 export default function AssetDetail() {
   const { id } = useParams();
-  const { data, can, reload } = useApp();
+  const { data, me, can, reload } = useApp();
+  const gestor = esGestor(me?.rol);
   const a = data.assets.find((x) => x.id === id);
   if (!a) return <div className="muted">Activo no encontrado. <Link to="/activos">Volver</Link></div>;
   const schedOf = makeSchedOf(data.assets, data.areas);
@@ -21,12 +23,12 @@ export default function AssetDetail() {
   const owners = data.assignments.filter((x) => x.asset_id === a.id || (x.area_id && x.area_id === a.area_id)).map((x) => data.profiles.find((p) => p.id === x.profile_id)?.nombre).filter(Boolean);
   const cost = sumNum(data.cost_docs.filter((c) => fs.some((f) => f.id === c.failure_id)), (c) => c.monto);
   const now = new Date(); const from = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
-  const setStatus = async (estado: AssetStatus) => { await update('assets', a.id, { estado }); await reload(); };
+  const setStatus = async (estado: AssetStatus) => { if (!gestor) return; await update('assets', a.id, { estado }); await reload(); };
 
   return (
     <>
       <Top low><div><Link to="/activos">← Activos</Link><h1>{a.tag || 'S/TAG'} · {a.tipo}</h1></div>
-        {can('mantenimiento') && <select style={{ maxWidth: 200 }} value={a.estado} onChange={(e) => setStatus(e.target.value as AssetStatus)}><option value="operativo">Operativo</option><option value="fuera_servicio">Fuera de servicio</option><option value="en_mantencion">En mantención</option><option value="standby">Standby</option><option value="desincorporado">Desincorporado</option></select>}
+        {gestor && <select style={{ maxWidth: 200 }} value={a.estado} onChange={(e) => void setStatus(e.target.value as AssetStatus)}><option value="operativo">Operativo</option><option value="fuera_servicio">Fuera de servicio</option><option value="en_mantencion">En mantención</option><option value="standby">Standby</option><option value="desincorporado">Desincorporado</option></select>}
       </Top>
       <div className="grid g2">
         <div className="card"><h2>Ficha</h2>

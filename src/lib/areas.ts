@@ -3,6 +3,9 @@ import type { Area } from './types';
 /** Áreas agrupadas bajo cada área "madre" (p. ej. Cristales → Corte, Pulido…). */
 export const childrenOf = (id: string, areas: Area[]) => areas.filter((a) => a.parent_id === id);
 
+/** Indica si el área agrupa subáreas (p. ej. Cristales). Los activos se asignan a subáreas concretas. */
+export const esAreaMadre = (id: string, areas: Area[]) => childrenOf(id, areas).length > 0;
+
 /** El área y todas las que cuelgan de ella (a cualquier nivel). Sirve para filtrar por un grupo completo. */
 export function areaAndDescendants(id: string, areas: Area[]): Set<string> {
   const out = new Set([id]);
