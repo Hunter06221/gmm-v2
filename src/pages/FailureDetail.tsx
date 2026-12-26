@@ -17,6 +17,9 @@ import FailureEdit from '../components/FailureEdit';
 import PhotoAttach from '../components/PhotoAttach';
 import { uploadCommentPhotos } from '../lib/photos';
 import { deleteFailure, deletionImpact } from '../lib/failureAdmin';
+import FailureInventory from '../components/FailureInventory';
+import { repuestosEditables } from '../lib/inventory';
+import { fallaTieneRepuestos } from '../lib/inventoryDb';
 import { allowedTransitions, changeStatus, isAreaOwner } from '../lib/workflow';
 import type { FailureStatus } from '../lib/types';
 
@@ -45,6 +48,7 @@ export default function FailureDetail() {
   const remove = async () => {
     const i = deletionImpact(f, data);
     const parts = [i.comentarios && `${i.comentarios} comentario(s) del historial (se borran)`, i.archivos && `${i.archivos} foto(s)/video(s) (se borran)`, i.costos && `${i.costos} documento(s) de costo (se conservan, sin vínculo a esta falla)`, i.ordenes && `${i.ordenes} orden(es) de trabajo (se conservan, sin vínculo)`].filter(Boolean);
+    if (await fallaTieneRepuestos(f.id)) { setDelErr('No se puede eliminar esta falla porque tiene repuestos o herramientas registrados en el inventario. El historial del kardex se conserva.'); return; }
     if (!window.confirm(`¿Eliminar definitivamente #${f.numero} · ${assetLabel(asset)}?\n\n${parts.length ? parts.join('\n') : 'No tiene comentarios, archivos ni costos asociados.'}\n\nEsta acción no se puede deshacer.`)) return;
     setDelBusy(true); setDelErr('');
     try { await deleteFailure(f, data); await reload(); nav('/fallas'); }
@@ -137,6 +141,8 @@ export default function FailureDetail() {
         {!data.solpeds.some((x) => x.failure_id === f.id) && <p className="muted">Aún no hay solicitudes de compra para esta falla.</p>}
         {isMant && <Link className="btn sec sm" to={`/compras/nueva?falla=${f.id}`}>Solicitar compra de repuestos, servicios o insumos</Link>}
       </div>}
+
+      <FailureInventory f={f} canEdit={repuestosEditables(f.estado, me?.rol)} cerrada={me?.rol === 'mantenimiento' && (f.estado === 'resuelto' || f.estado === 'cerrado')} />
 
       <div className="card" style={{ marginTop: 16 }}><h2>Costos asociados · {formatCLP(sumNum(costs, (c) => c.monto))}</h2>
         {!!costs.length && <table className="stack labeled"><thead><tr><th>Tipo</th><th>N° documento</th><th>Proveedor</th><th>Fecha de compra</th><th>Llegada estimada</th><th style={{ textAlign: 'right' }}>Monto</th></tr></thead><tbody>{costs.map((c) => <tr key={c.id}><td data-label="Tipo" style={{ textTransform: 'capitalize' }}>{c.tipo}</td><td data-label="N° documento">{c.numero || '—'}</td><td data-label="Proveedor">{c.proveedor || '—'}</td><td data-label="Fecha de compra">{fmtDate(c.fecha)}</td><td data-label="Llegada estimada">{c.tipo !== 'compra' ? 'No aplica' : isMant

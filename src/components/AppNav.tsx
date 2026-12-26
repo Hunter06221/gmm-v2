@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertTriangle, BarChart3, BellRing, Boxes, CalendarClock, ChevronDown, ClipboardList, Columns3, LayoutDashboard, LogOut, Menu, PlusCircle, QrCode, ShoppingCart, Smartphone, Users, Wallet, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, BarChart3, BellRing, Boxes, CalendarClock, ChevronDown, ClipboardList, Columns3, LayoutDashboard, LogOut, Menu, Package, PlusCircle, QrCode, ShoppingCart, Smartphone, Users, Wallet, X, type LucideIcon } from 'lucide-react';
 import { barraMovil, filtrarMenu, masActivo, resolverActivo, type NavContext, type NavGroup, type NavItem } from '../lib/navigation';
 
-const ICONOS: Record<string, LucideIcon> = { AlertTriangle, BarChart3, BellRing, Boxes, CalendarClock, ClipboardList, Columns3, LayoutDashboard, PlusCircle, QrCode, ShoppingCart, Users, Wallet };
+const ICONOS: Record<string, LucideIcon> = { AlertTriangle, BarChart3, BellRing, Boxes, CalendarClock, ClipboardList, Columns3, LayoutDashboard, Package, PlusCircle, QrCode, ShoppingCart, Users, Wallet };
 const STORAGE_KEY = 'gmm.nav.closed';
 
 interface Props {

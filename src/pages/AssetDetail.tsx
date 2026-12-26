@@ -9,6 +9,9 @@ import { formatCLP, sumNum } from '../lib/format';
 import { mtbf, mttr } from '../lib/kpi';
 import { avgResponse, makeSchedOf } from '../lib/schedule';
 import type { AssetStatus } from '../lib/types';
+import { SEMAFORO, semaforo, ubicacion } from '../lib/inventory';
+import { Badge } from '../lib/ui';
+import { toNum } from '../lib/format';
 
 export default function AssetDetail() {
   const { id } = useParams();
@@ -52,6 +55,12 @@ export default function AssetDetail() {
         <div className="row" style={{ alignItems: 'flex-start', marginTop: 8 }}><QrLabel a={a} area={data.areas.find((x) => x.id === a.area_id)?.nombre} />
           <div className="muted" style={{ maxWidth: 320 }}>Imprímela y pégala en el equipo. Al escanearla en "Reportar", el equipo queda elegido. <Link to={`/etiquetas${a.area_id ? `?area=${a.area_id}` : ''}`}>Imprimir todas las etiquetas del área →</Link></div></div>
       </div>}
+      {can('mantenimiento') && (() => { const repuestos = data.inventory_items.filter((i) => i.asset_id === a.id).sort((x, y) => x.codigo.localeCompare(y.codigo)); return (
+        <div className="card" style={{ marginTop: 16 }}><h2>Repuestos y herramientas de este equipo ({repuestos.length})</h2>
+          <table className="stack labeled"><tbody>{repuestos.map((i) => { const sm = semaforo(i.stock, i.umbral_rojo, i.umbral_amarillo); return <tr key={i.id}><td data-label="Código"><Link to={`/inventario/${i.id}`}><b>{i.codigo}</b></Link></td><td data-label="Descripción">{i.descripcion}</td><td data-label="Ubicación">{ubicacion(i)}</td><td data-label="Stock">{toNum(i.stock).toLocaleString('es-CL')} {i.unidad}</td><td data-label="Semáforo"><Badge t={SEMAFORO[sm][0]} c={SEMAFORO[sm][1]} /></td></tr>; })}
+            {!repuestos.length && <tr><td className="muted">Sin repuestos ni herramientas vinculados a este equipo. El vínculo se hace desde el ítem («Activo relacionado») o por TAG en el Excel.</td></tr>}</tbody></table>
+        </div>
+      ); })()}
       <div className="card" style={{ marginTop: 16 }}><h2>Componentes ({children.length})</h2>
         {children.map((c) => <div key={c.id} className="node"><Link to={`/activos/${c.id}`}>{c.tag || 'S/TAG'}</Link> {c.tipo} <AssetBadge s={c.estado} /></div>)}
         {!children.length && <p className="muted">Sin componentes anidados. Crea uno desde Activos y anídalo bajo este equipo.</p>}

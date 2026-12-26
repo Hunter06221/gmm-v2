@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import { Top } from '../components/Brand';
@@ -8,6 +8,8 @@ import { insert, uid } from '../lib/db';
 import { uploadDoc, type Picked } from '../lib/docs';
 import { KIND_LABEL, ORIGIN_LABEL, canOperate, newEvent, validateDraft } from '../lib/compras';
 import type { PurchaseKind, PurchaseOrigin, SolpedItem } from '../lib/types';
+import { cantidadReposicion } from '../lib/inventory';
+import { ubicacion } from '../lib/inventory';
 import { assetLabel } from '../lib/ui';
 
 interface QDraft { id: string; proveedor: string; monto: string; nota: string; doc: Picked | null }
@@ -18,6 +20,8 @@ export default function CompraNueva() {
   const { data, me, reload } = useApp();
   const nav = useNavigate(); const [sp] = useSearchParams();
   const fromFailure = sp.get('falla'); const fromPlan = sp.get('plan');
+  // «Solicitar reposición» desde el inventario: ?origen=stock&item=<id> precarga origen, título e ítem.
+  const fromItem = sp.get('origen') === 'stock' ? sp.get('item') : null;
   const [tipo, setTipo] = useState<PurchaseKind>('repuestos');
   const [origen, setOrigen] = useState<PurchaseOrigin>(fromPlan ? 'preventivo' : fromFailure ? 'falla' : 'stock');
   const [failureId, setFailureId] = useState(fromFailure ?? ''); const [planId, setPlanId] = useState(fromPlan ?? ''); const [assetId, setAssetId] = useState('');
@@ -25,6 +29,18 @@ export default function CompraNueva() {
   const [items, setItems] = useState<{ descripcion: string; cantidad: string; unidad: string }[]>([{ descripcion: '', cantidad: '1', unidad: 'un' }]);
   const [qs, setQs] = useState<QDraft[]>([blankQ()]);
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [precargado, setPrecargado] = useState('');
+  const itemRep = fromItem ? data.inventory_items.find((i) => i.id === fromItem) : undefined;
+  useEffect(() => {
+    if (!itemRep || precargado === itemRep.id) return;
+    setPrecargado(itemRep.id);
+    setOrigen('stock');
+    setTitulo((t) => t || `Reposición de stock: ${itemRep.codigo} · ${itemRep.descripcion}`);
+    setItems([{ descripcion: `${itemRep.codigo} · ${itemRep.descripcion}${[itemRep.marca, itemRep.modelo].filter(Boolean).length ? ` (${[itemRep.marca, itemRep.modelo].filter(Boolean).join(' ')})` : ''}`, cantidad: String(cantidadReposicion(itemRep)), unidad: itemRep.unidad || 'un' }]);
+    setTipo(itemRep.tipo === 'Insumo/Consumible' ? 'insumos' : 'repuestos');
+    if (itemRep.asset_id) setAssetId(itemRep.asset_id);
+    setDesc((d) => d || `Abastecimiento de stock de ${itemRep.codigo} (${ubicacion(itemRep)}). Stock actual: ${itemRep.stock} ${itemRep.unidad}.`);
+  }, [itemRep, precargado]);
   if (!canOperate(me)) return <Navigate to="/compras" />;
 
   const fail = data.failures.find((f) => f.id === failureId); const plan = data.plans.find((p) => p.id === planId);
@@ -67,6 +83,7 @@ export default function CompraNueva() {
     <>
       <Top low><div><Link to="/compras">← Compras</Link><h1>Nueva solicitud de pedido (SOLPED)</h1></div></Top>
       <div className="card form" style={{ maxWidth: 860 }}>
+        {fromItem && <div className="alert">{itemRep ? <>Reposición de <b>{itemRep.codigo}</b> · {itemRep.descripcion}. Revisa la cantidad sugerida y adjunta al menos una cotización.</> : 'El ítem indicado no está en el inventario; completa la solicitud manualmente.'}</div>}
         <div className="step-h"><span>1</span>¿Qué se necesita?</div>
         <div className="f"><span className="lbl">Tipo de compra</span>{seg(tipo, setTipo, KIND_LABEL)}</div>
         <label className="f">Título *<input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej.: Rodamientos para cabezal de la pulidora PU-PL1" /></label>

@@ -4,7 +4,7 @@ import { esAdmin, esGestor, puedeRol } from './roles';
 export { puedeRol };
 
 /**
- * Definición del menú agrupado de GMM v2 (Fase 1: 6 grupos activos sin enlaces a módulos futuros).
+ * Definición del menú agrupado de GMM v2 (Fase 1: menú agrupado; Fase 3 agrega «Recursos» con Repuestos y herramientas).
  * Módulo puro: sin React ni íconos, para poder probarlo con Vitest.
  */
 
@@ -53,6 +53,9 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'preventiva', label: 'Mantención preventiva', items: [
     { to: '/planes', label: 'Planes', icon: 'CalendarClock', visible: 'todos' },
     { to: '/ordenes', label: 'Órdenes', icon: 'ClipboardList', visible: 'todos' },
+  ] },
+  { id: 'recursos', label: 'Recursos', items: [
+    { to: '/inventario', label: 'Repuestos y herramientas', icon: 'Package', visible: 'mantenimiento', match: ['/inventario'] },
   ] },
   { id: 'gestion', label: 'Gestión y finanzas', items: [
     { to: '/compras', label: 'Compras', icon: 'ShoppingCart', visible: 'mantenimiento', match: ['/compras'] },

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { MOBILE_FIXED, NAV_GROUPS, barraMovil, filtrarMenu, masActivo, resolverActivo, rutaPermitida } from './navigation';
 
 describe('navigation (menú agrupado Fase 1)', () => {
-  it('tiene 6 grupos activos sin enlaces a módulos futuros (/inventario, /capex)', () => {
+  it('tiene 7 grupos activos (Fase 3 agrega Recursos) sin enlaces a módulos futuros (/capex)', () => {
     const urls = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to));
-    expect(NAV_GROUPS).toHaveLength(6);
+    expect(NAV_GROUPS).toHaveLength(7);
+    expect(NAV_GROUPS.map((g) => g.id)).toEqual(['inicio', 'activos', 'correctiva', 'preventiva', 'recursos', 'gestion', 'admin']);
     expect(urls).toContain('/compras');
     expect(urls).toContain('/costos');
-    expect(urls).not.toContain('/inventario');
+    expect(urls).toContain('/inventario');
     expect(urls).not.toContain('/capex');
   });
 
@@ -59,5 +60,20 @@ describe('navigation (menú agrupado Fase 1)', () => {
     const supMenu = filtrarMenu({ rol: 'supervisor', inboxEnabled: false });
     expect(supMenu.some((g) => g.id === 'admin')).toBe(false);
     expect(supMenu.flatMap((g) => g.items.map((i) => i.to))).not.toContain('/avisos');
+  });
+
+  it('Fase 3: «Repuestos y herramientas» visible para Mantención y gestores, oculto para Supervisor (menú, Más móvil y ruta)', () => {
+    const ctx = (rol: 'admin' | 'gerencia_operaciones' | 'jefe_mantencion' | 'planificador' | 'mantenimiento' | 'supervisor') => ({ rol, inboxEnabled: true });
+    for (const r of ['admin', 'gerencia_operaciones', 'jefe_mantencion', 'planificador', 'mantenimiento'] as const) {
+      expect(filtrarMenu(ctx(r)).find((g) => g.id === 'recursos')?.items.map((i) => i.to)).toEqual(['/inventario']);
+      expect(barraMovil(ctx(r)).mas.find((g) => g.id === 'recursos')?.items.map((i) => i.to)).toEqual(['/inventario']);
+      expect(rutaPermitida('/inventario', ctx(r))).toBe(true);
+      expect(rutaPermitida('/inventario/abc', ctx(r))).toBe(true);
+    }
+    expect(filtrarMenu(ctx('supervisor')).some((g) => g.id === 'recursos')).toBe(false);
+    expect(barraMovil(ctx('supervisor')).mas.some((g) => g.id === 'recursos')).toBe(false);
+    expect(rutaPermitida('/inventario', ctx('supervisor'))).toBe(false);
+    expect(rutaPermitida('/inventario/abc', ctx('supervisor'))).toBe(false);
+    expect(resolverActivo('/inventario/abc')).toEqual({ groupId: 'recursos', to: '/inventario' });
   });
 });

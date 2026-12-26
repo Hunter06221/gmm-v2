@@ -32,16 +32,38 @@ function normalizeRow<T extends TableName>(t: T, row: Tables[T]): Tables[T] {
       factura_monto: r.factura_monto == null ? null : toNum(r.factura_monto),
     } as Tables[T];
   }
+  if (t === 'inventory_items') {
+    const r = row as Tables['inventory_items'];
+    const n = (v: number | null | undefined) => (v == null ? null : toNum(v));
+    return { ...r, stock: toNum(r.stock), valor_unitario: n(r.valor_unitario), umbral_rojo: n(r.umbral_rojo), umbral_amarillo: n(r.umbral_amarillo) } as Tables[T];
+  }
+  if (t === 'inventory_movements') {
+    const r = row as Tables['inventory_movements'];
+    return { ...r, cantidad: toNum(r.cantidad), valor_unitario: r.valor_unitario == null ? null : toNum(r.valor_unitario) } as Tables[T];
+  }
   return row;
 }
+
+/** Tablas del inventario (migración 0017): si aún no existen en Supabase, la App sigue funcionando sin ellas. */
+export const INVENTORY_TABLES: TableName[] = ['inventory_items', 'inventory_movements'];
+/** true si la base de datos todavía no tiene las tablas del inventario (falta aplicar la migración 0017). */
+export let inventoryMissing = false;
+/** ¿El error dice que la tabla no existe? (solo eso cuenta como «falta la migración»; un corte de red no). */
+export const esTablaFaltante = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? ''));
 
 function loadStore(): Store {
   try {
     const raw = localStorage.getItem(LS);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const st = JSON.parse(raw) as Store;
+      // Datos demo guardados antes de la Fase 3: se agregan las tablas nuevas vacías.
+      st.inventory_items ??= []; st.inventory_movements ??= [];
+      return st;
+    }
   } catch { /* storage no disponible */ }
   const s = buildSeed();
-  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [] };
+  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [] };
   saveStore(st);
   return st;
 }
@@ -54,11 +76,15 @@ export async function list<T extends TableName>(t: T): Promise<Tables[T][]> {
     const out: Tables[T][] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase.from(t).select('*').order('id').range(from, from + PAGE - 1);
-      if (error) throw error;
+      if (error) {
+        if (INVENTORY_TABLES.includes(t) && esTablaFaltante(error)) { inventoryMissing = true; return []; }
+        throw error;
+      }
       const rows = (data ?? []) as Tables[T][];
       out.push(...rows.map((r) => normalizeRow(t, r)));
       if (rows.length < PAGE) break;
     }
+    if (INVENTORY_TABLES.includes(t)) inventoryMissing = false;
     return out;
   }
   return ((loadStore()[t] ?? []) as Tables[T][]).map((r) => normalizeRow(t, r));
