@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Camera, CheckCircle2, FileText, Loader2, PauseCircle, Play, RotateCcw, Trash2, Video, X } from 'lucide-react';
 import { Top } from '../components/Brand';
 import PhotoAttach from '../components/PhotoAttach';
+import VoiceField from '../components/VoiceField';
 import VideoCapture, { MAX_VIDEO_SECONDS } from '../components/VideoCapture';
 import WorkOrderInventory from '../components/WorkOrderInventory';
 import { useApp } from '../lib/app';
@@ -455,7 +456,7 @@ export default function WorkOrderDetail() {
         {waitingForm && wo.estado === 'en_curso' && (
           <div className="card form" style={{ marginTop: 14, background: 'var(--surface-alt)' }}>
             <h3 style={{ marginTop: 0 }}>Poner orden en espera</h3>
-            <label className="f">Motivo de espera *<textarea rows={2} value={motivoEspera} placeholder="Ej.: Esperando compra de rodamiento crítico o fabricación de pieza…" onChange={(e) => setMotivoEspera(e.target.value)} /></label>
+            <VoiceField label="Motivo de espera" required rows={2} value={motivoEspera} placeholder="Ej.: Esperando compra de rodamiento crítico o fabricación de pieza…" onChange={setMotivoEspera} />
             <div className="row">
               <button type="button" className="btn sec sm" disabled={busy} onClick={() => void confirmarEspera()}>
                 {busy ? 'Guardando…' : 'Confirmar espera'}
@@ -481,7 +482,7 @@ export default function WorkOrderDetail() {
                 </select>
               </label>
             </div>
-            <label className="f">Descripción de lo realizado{wo.tipo === 'preventivo' ? ' *' : ''}<textarea rows={3} value={resultado} placeholder="Detalla lo ejecutado, mediciones, ajustes o hallazgos durante el trabajo…" onChange={(e) => setResultado(e.target.value)} /></label>
+            <VoiceField label="Descripción de lo realizado" required={wo.tipo === 'preventivo'} rows={3} value={resultado} placeholder="Detalla lo ejecutado, mediciones, ajustes o hallazgos durante el trabajo…" onChange={setResultado} />
             <div className="row">
               <button type="button" className="btn accent sm" disabled={busy} onClick={() => void confirmarCompletar()}>
                 {busy ? 'Guardando…' : 'Confirmar cierre de OT'}
@@ -530,7 +531,7 @@ export default function WorkOrderDetail() {
 
         {costosEditables ? (
           <div className="form" style={{ marginTop: 12 }}>
-            <label className="f">Nuevo comentario<textarea rows={3} value={commentTxt} placeholder="Avances de la mantención, mediciones, observaciones o estado del repuesto…" onChange={(e) => setCommentTxt(e.target.value)} /></label>
+            <VoiceField label="Nuevo comentario" rows={3} value={commentTxt} placeholder="Avances de la mantención, mediciones, observaciones o estado del repuesto…" onChange={setCommentTxt} />
             <PhotoAttach value={shots} onChange={setShots} />
             <div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

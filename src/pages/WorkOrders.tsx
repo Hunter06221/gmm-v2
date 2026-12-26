@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Top } from '../components/Brand';
+import VoiceField from '../components/VoiceField';
 import { useApp } from '../lib/app';
 import { cambiarEstadoOt, completarOt } from '../lib/preventiveDb';
 import { archivarInformeOt } from '../lib/workOrderPdf';
@@ -170,7 +171,7 @@ export default function WorkOrders() {
             {waiting.plan_id && ' · Mientras esté en espera, el plan se mostrará en azul y sin avisos de vencimiento.'}
           </p>
           {err && <div className="alert red">{err}</div>}
-          <label className="f">Motivo de espera *<textarea rows={2} value={motivoEspera} placeholder="Ej.: Esperando compra de repuesto crítico o fabricación de pieza…" onChange={(e) => setMotivoEspera(e.target.value)} /></label>
+          <VoiceField label="Motivo de espera" required rows={2} value={motivoEspera} placeholder="Ej.: Esperando compra de repuesto crítico o fabricación de pieza…" onChange={setMotivoEspera} />
           <div className="row">
             <button type="button" className="btn sec" disabled={busy} onClick={() => void confirmarEspera()}>
               {busy ? 'Guardando…' : 'Confirmar espera'}
@@ -203,7 +204,7 @@ export default function WorkOrders() {
               </select>
             </label>
           </div>
-          <label className="f">Descripción de lo realizado{completing.tipo === 'preventivo' ? ' *' : ''}<textarea rows={3} placeholder="Detalla el trabajo ejecutado en el activo…" value={resultado} onChange={(e) => setResultado(e.target.value)} /></label>
+          <VoiceField label="Descripción de lo realizado" required={completing.tipo === 'preventivo'} rows={3} placeholder="Detalla el trabajo ejecutado en el activo…" value={resultado} onChange={setResultado} />
           <div className="row">
             <button type="button" className="btn accent" disabled={busy} onClick={() => void confirmarCompletar()}>
               {busy ? 'Guardando…' : 'Confirmar cierre'}
