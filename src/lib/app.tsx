@@ -1,3 +1,4 @@
+import { puedeRol } from './roles';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isDemo, list, supabase, uid } from './db';
 import { LIVE_TABLES, MIN_REFRESH_MS, REFRESH_EVERY_MS, debeRefrescar } from './refresh';
@@ -112,7 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isDemo) localStorage.removeItem('gmm-demo-user'); else await supabase!.auth.signOut({ scope: 'local' });
     setMe(null);
   };
-  const can = (...roles: Profile['rol'][]) => !!me && (me.rol === 'admin' || roles.includes(me.rol));
+  const can = (...roles: Profile['rol'][]) => puedeRol(me?.rol, ...roles);
 
   return <C.Provider value={{ data, me, loading, reload, reloadTables, signIn, resetPassword, signOut, can }}>{children}</C.Provider>;
 }

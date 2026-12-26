@@ -1,3 +1,4 @@
+import { esAdmin, esMantencion } from './roles';
 import { formatCLP } from './format';
 import type { Profile, Quote, Solped, SolpedEvent, SolpedItem, SolpedStatus } from './types';
 
@@ -22,7 +23,7 @@ export const PIPELINE: SolpedStatus[] = ['pendiente_aprobacion', 'espera_oc', 'o
 export const isFinal = (e: SolpedStatus) => e === 'cerrada' || e === 'rechazada' || e === 'anulada';
 
 type P = Pick<Profile, 'rol' | 'aprueba_solped' | 'aprueba_oc'> | null | undefined;
-const mant = (p: P) => !!p && (p.rol === 'admin' || p.rol === 'mantenimiento');
+const mant = (p: P) => esMantencion(p?.rol);
 /** Crear SOLPED y registrar OC, factura y recepción: Mantenimiento y administradores. */
 export const canOperate = mant;
 export const canApproveSolped = (p: P) => !!p?.aprueba_solped;
@@ -40,7 +41,7 @@ export function actionFor(s: Pick<Solped, 'estado'>, p: P): Action | null {
   }
 }
 export const pendingFor = (list: Solped[], p: P) => list.filter((s) => actionFor(s, p));
-export const canCancel = (s: Pick<Solped, 'estado' | 'solicitante'>, p: (P & { id?: string }) | null) => !isFinal(s.estado) && !!p && (p.rol === 'admin' || (mant(p) && s.solicitante === p.id));
+export const canCancel = (s: Pick<Solped, 'estado' | 'solicitante'>, p: (P & { id?: string }) | null) => !isFinal(s.estado) && !!p && (esAdmin(p.rol) || (mant(p) && s.solicitante === p.id));
 
 export const money = (n?: number | string | null) => formatCLP(n);
 export const cheapest = (q: Quote[]) => [...q].sort((a, b) => a.monto - b.monto)[0];

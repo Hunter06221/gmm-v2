@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useApp } from '../lib/app';
+import { esMantencion } from '../lib/roles';
 import PhotoAttach from '../components/PhotoAttach';
 import { FAIL_STATUS, KindBadge, SevBadge, assetLabel, fmt } from '../lib/ui';
 import { STATUS_FLOW, allowedTransitions, changeStatus, isMantenimiento } from '../lib/workflow';
@@ -25,7 +26,7 @@ export default function Kanban() {
     .filter((f) => (!kind || (f.tipo ?? 'falla') === kind) && (!area || areaAndDescendants(area, data.areas).has(areaOf(f))) && (!mine || f.encargado_id === me?.id || f.reportado_por === me?.id))
     .sort((a, b) => b.creado.localeCompare(a.creado)), [data, kind, area, mine, me]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = (f: Failure) => allowedTransitions(f, me, data.assets, data.assignments, data.areas);
-  const mantList = data.profiles.filter((p) => p.rol === 'mantenimiento' || p.rol === 'admin');
+  const mantList = data.profiles.filter((p) => esMantencion(p.rol));
 
   const ask = (f: Failure, to: FailureStatus) => { setMove({ f, to }); setComment(''); setSol(f.nota_solucion ?? ''); setShots([]); setEnc(f.encargado_id ?? ''); setErr(''); };
   const confirm = async () => {

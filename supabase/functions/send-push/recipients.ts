@@ -10,8 +10,11 @@ export interface Notice { recipients: string[]; title: string; body: string; url
 
 export const STATUS_LABEL: Record<string, string> = { abierto: 'Abierto', en_revision: 'En revisión', gestion_compra: 'Gestión de compra', resuelto: 'Resuelto', cerrado: 'Cerrado' };
 
-/** Quienes reciben el aviso de toda falla o hallazgo nuevo: todo el equipo de Mantención (rol "mantenimiento") y los administradores. */
-export const noticeTeam = (profiles: PProfile[]) => profiles.filter((p) => p.rol === 'mantenimiento' || p.rol === 'admin').map((p) => p.id);
+export const ADMIN_ROLES = ['admin', 'gerencia_operaciones', 'jefe_mantencion'];
+export const MANT_ROLES = ['admin', 'gerencia_operaciones', 'jefe_mantencion', 'planificador', 'mantenimiento'];
+
+/** Quienes reciben el aviso de toda falla o hallazgo nuevo: todo el equipo de Mantención y los gestores/administradores. */
+export const noticeTeam = (profiles: PProfile[]) => profiles.filter((p) => MANT_ROLES.includes(p.rol)).map((p) => p.id);
 
 /** Responsables de un activo: quienes tienen asignado el activo, uno de sus activos padre, o su área. */
 export function areaOwners(assetId: string, assets: PAsset[], assignments: PAssignment[], areaRows: PArea[] = []): string[] {
