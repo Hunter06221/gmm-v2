@@ -6,13 +6,15 @@ import { useApp } from '../lib/app';
 import { ASSET_STATUS, assetLabel, fmt, SevBadge, FailBadge } from '../lib/ui';
 import type { AssetStatus } from '../lib/types';
 import { semaforo } from '../lib/inventory';
+import { calcularSemaforo, hoyLocalIso, tieneOtAbierta } from '../lib/preventive';
+import { fmtDate } from '../lib/ui';
 
 export default function Dashboard() {
   const { data, can } = useApp();
   const { assets, failures, plans } = data;
-  const now = new Date();
   const open = failures.filter((f) => f.estado !== 'cerrado' && f.estado !== 'resuelto');
-  const overduePlans = plans.filter((p) => new Date(p.proxima_fecha) < now);
+  const hoy = hoyLocalIso();
+  const overduePlans = plans.filter((p) => calcularSemaforo(p, hoy, tieneOtAbierta(p.id, data.work_orders)).estado === 'rojo');
   const ORDER: AssetStatus[] = ['operativo', 'en_mantencion', 'fuera_servicio', 'standby', 'desincorporado'];
   const count = (st: AssetStatus) => assets.filter((a) => a.estado === st).length;
   const byArea = data.areas.map((a) => ({ a, n: open.filter((f) => assets.find((x) => x.id === f.asset_id)?.area_id === a.id).length })).sort((x, y) => y.n - x.n);
@@ -30,7 +32,7 @@ export default function Dashboard() {
       <div className="top"><h1>Dashboard</h1><div className="row"><PushBell />{can('supervisor', 'mantenimiento') && <Link className="btn accent" to="/fallas/nueva"><Plus size={16} />Reportar falla/hallazgo</Link>}</div></div>
       <div className="grid" style={{ marginBottom: 16 }}>
         {rojos.length > 0 && <div className="alert red">Stock insuficiente en <b>{rojos.length}</b> ítem(s): {rojos.slice(0, 4).map((i) => i.codigo).join(', ')}{rojos.length > 4 && '…'} · <Link to="/inventario?semaforo=rojo">Ver repuestos →</Link></div>}
-        {overduePlans.map((p) => <div key={p.id} className="alert">Preventivo vencido: <b>{p.nombre}</b> en {assetLabel(A(p.asset_id))} (vencía {new Date(p.proxima_fecha).toLocaleDateString('es-CL')})</div>)}
+        {overduePlans.map((p) => <div key={p.id} className="alert">Preventivo vencido: <Link to={`/planes?plan=${p.id}`}><b>{p.nombre}</b></Link> en {assetLabel(A(p.asset_id))} (vencía {fmtDate(p.proxima_fecha)})</div>)}
       </div>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <Link to="/activos" className="card kpi" style={{ color: 'inherit' }}><div className="v">{assets.length}</div><div className="l">Activos en total</div></Link>

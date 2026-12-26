@@ -19,6 +19,7 @@ import FailureNew from './pages/FailureNew';
 import FailureDetail from './pages/FailureDetail';
 import Plans from './pages/Plans';
 import WorkOrders from './pages/WorkOrders';
+import WorkOrderDetail from './pages/WorkOrderDetail';
 import Costs from './pages/Costs';
 import Compras from './pages/Compras';
 import CompraNueva from './pages/CompraNueva';
@@ -68,6 +69,7 @@ export function App() {
           <Route path="/fallas/nueva" element={<FailureNew />} />
           <Route path="/fallas/:id" element={<FailureDetail />} />
           <Route path="/ordenes" element={solo('/ordenes', <WorkOrders />)} />
+          <Route path="/ordenes/:id" element={solo('/ordenes', <WorkOrderDetail />)} />
           <Route path="/planes" element={solo('/planes', <Plans />)} />
           <Route path="/compras" element={solo('/compras', <Compras />)} />
           <Route path="/compras/nueva" element={solo('/compras/nueva', <CompraNueva />)} />

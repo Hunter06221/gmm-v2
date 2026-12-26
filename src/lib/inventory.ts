@@ -1,4 +1,4 @@
-import type { Area, Asset, FailureStatus, InvLugar, InvTipo, InventoryItem, InventoryMovement, Profile } from './types';
+import type { WOStatus, Area, Asset, FailureStatus, InvLugar, InvTipo, InventoryItem, InventoryMovement, Profile } from './types';
 import { toNum } from './format';
 import { esGestor } from './roles';
 
@@ -226,6 +226,23 @@ export function valorPorFalla(movs: InventoryMovement[]): Map<string, { valor: n
   });
   return out;
 }
+
+/** Valor neto de repuestos e insumos consumidos por orden de trabajo (igual que la vista inventario_valor_ordenes). */
+export function valorPorOrden(movs: InventoryMovement[]): Map<string, { valor: number; sin_valor: boolean }> {
+  const out = new Map<string, { valor: number; sin_valor: boolean }>();
+  movs.forEach((m) => {
+    if (!m.work_order_id || !(m.tipo === 'consumo' || m.anula_id)) return;
+    const cur = out.get(m.work_order_id) ?? { valor: 0, sin_valor: false };
+    cur.valor += -toNum(m.cantidad) * toNum(m.valor_unitario ?? 0);
+    if (m.tipo === 'consumo' && m.valor_unitario == null) cur.sin_valor = true;
+    out.set(m.work_order_id, cur);
+  });
+  return out;
+}
+
+/** ¿Se pueden agregar o quitar repuestos de una OT? Mantención mientras no esté completada; completada, solo gestores. */
+export const repuestosOtEditables = (estado: WOStatus, rol: Profile['rol'] | undefined) =>
+  esGestor(rol) || (rol === 'mantenimiento' && estado !== 'completada');
 
 /** ¿Se pueden agregar o quitar repuestos de la falla? Mantención mientras la falla esté abierta; resuelta o cerrada, solo administradores o Planificador. */
 export const repuestosEditables = (estado: FailureStatus, rol: Profile['rol'] | undefined) =>

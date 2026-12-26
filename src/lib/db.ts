@@ -46,6 +46,8 @@ function normalizeRow<T extends TableName>(t: T, row: Tables[T]): Tables[T] {
 
 /** Tablas del inventario (migración 0017): si aún no existen en Supabase, la App sigue funcionando sin ellas. */
 export const INVENTORY_TABLES: TableName[] = ['inventory_items', 'inventory_movements'];
+/** Tablas de la Fase 4 (migración 0018): si aún no existen, la App sigue funcionando sin ellas. */
+export const PREVENTIVE_TABLES: TableName[] = ['work_order_comments', 'preventive_interventions'];
 /** true si la base de datos todavía no tiene las tablas del inventario (falta aplicar la migración 0017). */
 export let inventoryMissing = false;
 /** ¿El error dice que la tabla no existe? (solo eso cuenta como «falta la migración»; un corte de red no). */
@@ -59,11 +61,12 @@ function loadStore(): Store {
       const st = JSON.parse(raw) as Store;
       // Datos demo guardados antes de la Fase 3: se agregan las tablas nuevas vacías.
       st.inventory_items ??= []; st.inventory_movements ??= [];
+      st.work_order_comments ??= []; st.preventive_interventions ??= [];
       return st;
     }
   } catch { /* storage no disponible */ }
   const s = buildSeed();
-  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [] };
+  const st: Store = { ...s, failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [], work_order_comments: [], preventive_interventions: [] };
   saveStore(st);
   return st;
 }
@@ -78,6 +81,7 @@ export async function list<T extends TableName>(t: T): Promise<Tables[T][]> {
       const { data, error } = await supabase.from(t).select('*').order('id').range(from, from + PAGE - 1);
       if (error) {
         if (INVENTORY_TABLES.includes(t) && esTablaFaltante(error)) { inventoryMissing = true; return []; }
+        if (PREVENTIVE_TABLES.includes(t) && esTablaFaltante(error)) return [];
         throw error;
       }
       const rows = (data ?? []) as Tables[T][];
