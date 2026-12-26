@@ -35,6 +35,7 @@ export async function generarOt(p: Plan): Promise<string> {
     id, failure_id: null, plan_id: p.id, asset_id: p.asset_id, tipo: 'preventivo', asignado_a: p.responsable, estado: 'pendiente',
     descripcion: [p.nombre, ...p.tareas.map((t) => `☐ ${t}`)].join('\n'), creado: new Date().toISOString(), inicio: null, fin: null,
     completado_por: null, resultado: '', motivo_espera: '', espera_desde: null,
+    fecha_programada: p.proxima_fecha ?? null,
   });
   return id;
 }

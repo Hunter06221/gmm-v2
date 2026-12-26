@@ -74,7 +74,10 @@ export function construirInforme(d: DatosInforme): InformeOt {
     emision: fechaHoraChile((d.emision ?? new Date()).toISOString()),
     equipo: { tag: asset?.tag || 'S/TAG', tipo: asset?.tipo || '—', marca: asset?.marca || '—', modelo: asset?.modelo || '—', area: areaTexto(asset, d.areas) },
     ejecucion: {
-      programada: plan?.proxima_fecha ? fechaChile(plan.proxima_fecha) : 'Sin fecha programada',
+      // Fecha congelada al crear la OT; solo si falta (OT anteriores sin backfill) se usa la próxima fecha actual del plan.
+      programada: wo.fecha_programada
+        ? fechaChile(wo.fecha_programada)
+        : plan?.proxima_fecha ? fechaChile(plan.proxima_fecha) : 'Sin fecha programada',
       creada: fechaHoraChile(wo.creado),
       inicio: fechaHoraChile(wo.inicio),
       espera,
