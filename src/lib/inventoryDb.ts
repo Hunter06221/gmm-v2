@@ -236,3 +236,11 @@ export async function valorOrdenes(): Promise<Map<string, { valor: number; sin_v
   }
   return valorPorOrden(await list('inventory_movements'));
 }
+
+/** Valor de repuestos consumidos por OT; se actualiza junto con las órdenes y el inventario. */
+export function useValorOrdenes() {
+  const { data } = useApp();
+  const [v, setV] = useState<Map<string, { valor: number; sin_valor: boolean }>>(new Map());
+  useEffect(() => { let alive = true; void valorOrdenes().then((m) => { if (alive) setV(m); }); return () => { alive = false; }; }, [data.work_orders, data.inventory_items]);
+  return v;
+}
