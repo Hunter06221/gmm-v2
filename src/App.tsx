@@ -28,6 +28,8 @@ import UsersPage from './pages/Users';
 import Kanban from './pages/Kanban';
 import { ABRIR_INSTALAR, instalada } from './components/InstallGuide';
 import Labels from './pages/Labels';
+import Inventory from './pages/Inventory';
+import InventoryDetail from './pages/InventoryDetail';
 
 export function App() {
   const { me, loading, signOut, data } = useApp();
@@ -72,6 +74,8 @@ export function App() {
           <Route path="/compras/:id" element={solo('/compras/1', <CompraDetalle />)} />
           <Route path="/costos" element={solo('/costos', <Costs />)} />
           <Route path="/reportes" element={solo('/reportes', <Reports />)} />
+          <Route path="/inventario" element={solo('/inventario', <Inventory />)} />
+          <Route path="/inventario/:id" element={solo('/inventario/1', <InventoryDetail />)} />
           <Route path="/etiquetas" element={solo('/etiquetas', <Labels />)} />
           <Route path="/usuarios" element={solo('/usuarios', <UsersPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
