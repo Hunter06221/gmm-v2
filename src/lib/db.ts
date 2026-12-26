@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { TableName, Tables } from './types';
 import { buildSeed } from './seed';
+import { toNum } from './format';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -13,6 +14,26 @@ export const uid = () => crypto.randomUUID();
 
 const LS = 'gmm-demo-v1';
 type Store = { [K in TableName]: Tables[K][] };
+
+/** Supabase entrega como máximo 1.000 filas por consulta: se lee por páginas para no perder filas en silencio. */
+const PAGE = 1000;
+
+/** PostgREST devuelve columnas numeric como texto; se normalizan a number una sola vez al leer. */
+function normalizeRow<T extends TableName>(t: T, row: Tables[T]): Tables[T] {
+  if (t === 'cost_docs') {
+    const r = row as Tables['cost_docs'];
+    return { ...r, monto: toNum(r.monto) } as Tables[T];
+  }
+  if (t === 'solpeds') {
+    const r = row as Tables['solpeds'];
+    return {
+      ...r,
+      oc_monto: r.oc_monto == null ? null : toNum(r.oc_monto),
+      factura_monto: r.factura_monto == null ? null : toNum(r.factura_monto),
+    } as Tables[T];
+  }
+  return row;
+}
 
 function loadStore(): Store {
   try {
@@ -30,22 +51,28 @@ function saveStore(st: Store) {
 
 export async function list<T extends TableName>(t: T): Promise<Tables[T][]> {
   if (supabase) {
-    const { data, error } = await supabase.from(t).select('*');
-    if (error) throw error;
-    return data as Tables[T][];
+    const out: Tables[T][] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase.from(t).select('*').order('id').range(from, from + PAGE - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as Tables[T][];
+      out.push(...rows.map((r) => normalizeRow(t, r)));
+      if (rows.length < PAGE) break;
+    }
+    return out;
   }
-  return (loadStore()[t] ?? []) as Tables[T][];
+  return ((loadStore()[t] ?? []) as Tables[T][]).map((r) => normalizeRow(t, r));
 }
 export async function insert<T extends TableName>(t: T, row: Tables[T]): Promise<Tables[T]> {
   if (supabase) {
     const { data, error } = await supabase.from(t).insert(row).select().single();
     if (error) throw error;
-    return data as Tables[T];
+    return normalizeRow(t, data as Tables[T]);
   }
   const st = loadStore();
   st[t] = [...((st[t] ?? []) as Tables[T][]), row] as Store[T];
   saveStore(st);
-  return row;
+  return normalizeRow(t, row);
 }
 export async function update<T extends TableName>(t: T, id: string, patch: Partial<Tables[T]>): Promise<void> {
   if (supabase) {

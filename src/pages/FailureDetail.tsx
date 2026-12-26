@@ -1,3 +1,4 @@
+import { formatCLP, sumNum } from '../lib/format';
 import { Top } from '../components/Brand';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -136,10 +137,10 @@ export default function FailureDetail() {
         {isMant && <Link className="btn sec sm" to={`/compras/nueva?falla=${f.id}`}>Solicitar compra de repuestos, servicios o insumos</Link>}
       </div>}
 
-      <div className="card" style={{ marginTop: 16 }}><h2>Costos asociados · ${costs.reduce((s, c) => s + c.monto, 0).toLocaleString('es-CL')}</h2>
+      <div className="card" style={{ marginTop: 16 }}><h2>Costos asociados · {formatCLP(sumNum(costs, (c) => c.monto))}</h2>
         {!!costs.length && <table className="stack labeled"><thead><tr><th>Tipo</th><th>N° documento</th><th>Proveedor</th><th>Fecha de compra</th><th>Llegada estimada</th><th style={{ textAlign: 'right' }}>Monto</th></tr></thead><tbody>{costs.map((c) => <tr key={c.id}><td data-label="Tipo" style={{ textTransform: 'capitalize' }}>{c.tipo}</td><td data-label="N° documento">{c.numero || '—'}</td><td data-label="Proveedor">{c.proveedor || '—'}</td><td data-label="Fecha de compra">{fmtDate(c.fecha)}</td><td data-label="Llegada estimada">{c.tipo !== 'compra' ? 'No aplica' : isMant
             ? <input type="date" aria-label={`Llegada estimada de la compra ${c.numero}`} min={c.fecha} defaultValue={c.fecha_llegada ?? ''} key={c.fecha_llegada ?? ''} style={{ minWidth: 140 }} onChange={async (e) => { if (e.target.value && e.target.value >= c.fecha) { await update('cost_docs', c.id, { fecha_llegada: e.target.value }); await reload(); } }} />
-            : fmtDate(c.fecha_llegada)}</td><td data-label="Monto" style={{ textAlign: 'right' }}>${c.monto.toLocaleString('es-CL')}</td></tr>)}</tbody></table>}
+            : fmtDate(c.fecha_llegada)}</td><td data-label="Monto" style={{ textAlign: 'right' }}>{formatCLP(c.monto)}</td></tr>)}</tbody></table>}
         {!costs.length && <p className="muted">Aún sin costos registrados.</p>}
         {isMant && <div className="form" style={{ marginTop: 12 }}>
           {!isDemo && <div className="row">

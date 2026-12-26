@@ -1,3 +1,4 @@
+import { formatCLP } from './format';
 import type { Profile, Quote, Solped, SolpedEvent, SolpedItem, SolpedStatus } from './types';
 
 /** Etapas del recorrido de una compra, de la solicitud al cierre. */
@@ -41,7 +42,7 @@ export function actionFor(s: Pick<Solped, 'estado'>, p: P): Action | null {
 export const pendingFor = (list: Solped[], p: P) => list.filter((s) => actionFor(s, p));
 export const canCancel = (s: Pick<Solped, 'estado' | 'solicitante'>, p: (P & { id?: string }) | null) => !isFinal(s.estado) && !!p && (p.rol === 'admin' || (mant(p) && s.solicitante === p.id));
 
-export const money = (n?: number | null) => (n == null ? '—' : `$${n.toLocaleString('es-CL')}`);
+export const money = (n?: number | string | null) => formatCLP(n);
 export const cheapest = (q: Quote[]) => [...q].sort((a, b) => a.monto - b.monto)[0];
 export const chosenQuote = (s: Pick<Solped, 'cotizaciones' | 'cotizacion_elegida'>) => s.cotizaciones.find((q) => q.id === s.cotizacion_elegida);
 

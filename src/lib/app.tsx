@@ -9,6 +9,8 @@ const NAMES = Object.keys(empty) as TableName[];
 
 interface Ctx {
   data: Data; me: Profile | null; loading: boolean; reload: () => Promise<void>;
+  /** Recarga solo las tablas indicadas (más liviano que reload() en el teléfono). */
+  reloadTables: (names: TableName[]) => Promise<void>;
   signIn: (idOrEmail: string, password?: string) => Promise<string | null>; resetPassword: (email: string) => Promise<string | null>; signOut: () => Promise<void>;
   can: (...roles: Profile['rol'][]) => boolean;
 }
@@ -36,7 +38,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const profiles = await list('profiles');
     const p = profiles.find((x) => x.email.toLowerCase() === email.toLowerCase());
     // Sin auto-registro: si el correo no tiene perfil, no hay acceso.
-    if (!p) { await supabase.auth.signOut(); return setMe(null); }
+    if (!p) { await supabase.auth.signOut({ scope: 'local' }); return setMe(null); }
     setMe(p);
   }, []);
 
@@ -107,11 +109,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     // El dispositivo sigue asociado a la cuenta: así los avisos llegan aunque se cierre la sesión o la App.
     // Si otra persona ingresa en este dispositivo, syncPush lo reasocia a su cuenta.
-    if (isDemo) localStorage.removeItem('gmm-demo-user'); else await supabase!.auth.signOut();
+    if (isDemo) localStorage.removeItem('gmm-demo-user'); else await supabase!.auth.signOut({ scope: 'local' });
     setMe(null);
   };
   const can = (...roles: Profile['rol'][]) => !!me && (me.rol === 'admin' || roles.includes(me.rol));
 
-  return <C.Provider value={{ data, me, loading, reload, signIn, resetPassword, signOut, can }}>{children}</C.Provider>;
+  return <C.Provider value={{ data, me, loading, reload, reloadTables, signIn, resetPassword, signOut, can }}>{children}</C.Provider>;
 }
 export { uid };
