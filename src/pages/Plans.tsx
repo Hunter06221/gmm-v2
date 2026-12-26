@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { insert, remove, uid, update } from '../lib/db';
 import { assetLabel } from '../lib/ui';
+import { rolLabel } from '../lib/roles';
 
 const addDays = (iso: string, d: number) => new Date(new Date(iso).getTime() + d * 86400000).toISOString().slice(0, 10);
 
@@ -34,7 +35,7 @@ export default function Plans() {
           <label className="f">Nombre<input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></label>
           <label className="f">Cada (días)<input type="number" value={f.frecuencia_dias} onChange={(e) => setF({ ...f, frecuencia_dias: e.target.value })} /></label>
           <label className="f">Próxima fecha<input type="date" value={f.proxima_fecha} onChange={(e) => setF({ ...f, proxima_fecha: e.target.value })} /></label>
-          <label className="f">Responsable<select value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })}><option value="">—</option>{data.profiles.filter((p) => p.rol !== 'consulta').map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
+          <label className="f">Responsable<select value={f.responsable} onChange={(e) => setF({ ...f, responsable: e.target.value })}><option value="">—</option>{data.profiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
         </div>
         <label className="f">Tareas (una por línea)<textarea value={f.tareas} onChange={(e) => setF({ ...f, tareas: e.target.value })} /></label>
         <div><button className="btn" onClick={add}>Crear plan</button></div>
@@ -43,7 +44,7 @@ export default function Plans() {
         {rows.map((p) => <tr key={p.id}><td><b>{p.nombre}</b><div className="muted">{p.tareas.length} tareas</div></td><td>{assetLabel(A(p.asset_id))}</td><td>{p.frecuencia_dias} d</td>
           <td><span className={`badge ${p.proxima_fecha < today ? 'bad' : 'ok'}`}>{new Date(p.proxima_fecha).toLocaleDateString('es-CL')}</span></td>
           <td>{can('mantenimiento') && <div className="row"><button className="btn sm" onClick={() => generate(p.id)}>Generar OT</button><Link className="btn ghost sm" to={`/compras/nueva?plan=${p.id}`}>Solicitar compra</Link><button className="btn ghost sm" onClick={async () => { await remove('plans', p.id); await reload(); }}>Eliminar</button></div>}</td></tr>)}
-        {!rows.length && <tr><td className="muted">Sin planes. {me?.rol}</td></tr>}
+        {!rows.length && <tr><td className="muted">Sin planes. ({rolLabel(me?.rol)})</td></tr>}
       </tbody></table></div>
     </>
   );

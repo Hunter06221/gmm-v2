@@ -40,4 +40,18 @@ describe('destinatarios de avisos', () => {
     expect(noticeAreaAssigned({ id: 'a1', profile_id: 's1', asset_id: null, area_id: 'ar1' }, 'Aluminio', ctx('adm'))).toMatchObject({ recipients: ['s1'], title: 'Se te asignó un área', body: 'Área Aluminio' });
     expect(noticeAreaAssigned({ id: 'a2', profile_id: 's2', asset_id: 'maq', area_id: null }, undefined, ctx('adm'))).toMatchObject({ recipients: ['s2'], title: 'Se te asignó un equipo', url: '/activos/maq' });
   });
+  it('incluye nuevos roles de gestión (gerencia, jefe, planificador) y conserva Área Cristales (parent_id)', () => {
+    const extProfiles: PProfile[] = [
+      ...profiles,
+      { id: 'ger', rol: 'gerencia_operaciones' },
+      { id: 'jef', rol: 'jefe_mantencion' },
+      { id: 'pla', rol: 'planificador' },
+      { id: 'supC', rol: 'supervisor' },
+    ];
+    const areas = [{ id: 'cristales', parent_id: null }, { id: 'ar1', parent_id: 'cristales' }];
+    const extAssignments: PAssignment[] = [...assignments, { profile_id: 'supC', asset_id: null, area_id: 'cristales' }];
+    expect(areaOwners('maq', assets, extAssignments, areas).sort()).toEqual(['s1', 's2', 'supC']);
+    expect(noticeFailureCreated(f(), { profiles: extProfiles, assets, assignments: extAssignments, areas, actor: 's1' }).recipients.sort())
+      .toEqual(['adm', 'ger', 'jef', 'm1', 'm2', 'pla', 's2', 'supC']);
+  });
 });

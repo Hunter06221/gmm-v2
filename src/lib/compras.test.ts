@@ -9,8 +9,10 @@ const base: Solped = {
   oc_numero: '', oc_fecha: null, oc_monto: null, oc_archivo: null, oc_registrada_por: null, oc_aprobado_por: null, oc_fecha_aprobacion: null,
   factura_numero: '', factura_fecha: null, factura_monto: null, factura_archivo: null, recepcion_por: null, recepcion_fecha: null, recepcion_nota: '', historial: [],
 };
-const jefe = { rol: 'admin' as const, aprueba_solped: true, aprueba_oc: false };
-const gerente = { rol: 'admin' as const, aprueba_solped: false, aprueba_oc: true };
+const jefe = { rol: 'jefe_mantencion' as const, aprueba_solped: true, aprueba_oc: false };
+const gerente = { rol: 'gerencia_operaciones' as const, aprueba_solped: false, aprueba_oc: true };
+const plan = { rol: 'planificador' as const };
+const sup = { rol: 'supervisor' as const };
 const mant = { rol: 'mantenimiento' as const };
 const apply = (s: Solped, r: ReturnType<typeof approveSolped>) => { if ('error' in r) throw new Error(r.error); return { ...s, ...r.patch }; };
 
@@ -60,7 +62,7 @@ describe('compras: flujo SOLPED → OC → factura', () => {
     const list = [base, { ...base, id: 's2', estado: 'oc_por_aprobar' as const }, { ...base, id: 's3', estado: 'cerrada' as const }];
     expect(pendingFor(list, jefe).map((s) => s.id)).toEqual(['s1']);
     expect(pendingFor(list, gerente).map((s) => s.id)).toEqual(['s2']);
-    expect(canCancel(base, { ...mant, id: 'm1' })).toBe(true); expect(canCancel(base, { ...mant, id: 'otro' })).toBe(false); expect(canCancel(list[2], jefe)).toBe(false);
+    expect(canCancel(base, { ...mant, id: 'm1' })).toBe(true); expect(canCancel(base, { ...mant, id: 'otro' })).toBe(false); expect(canCancel(base, { ...plan, id: 'otro' })).toBe(false); expect(canCancel(base, { ...plan, id: 'm1' })).toBe(true); expect(canCancel(base, { ...jefe, id: 'otro' })).toBe(true); expect(canCancel(base, { ...gerente, id: 'otro' })).toBe(true); expect(canCancel(base, { ...sup, id: 'm1' })).toBe(false); expect(canCancel(list[2], jefe)).toBe(false);
     expect('patch' in cancelSolped(base, 'm1', '')).toBe(true);
     expect(stepStates('espera_oc')).toEqual(['done', 'done', 'current', 'todo', 'todo']);
     expect(stepStates('cerrada')).toEqual(['done', 'done', 'done', 'done', 'done']);

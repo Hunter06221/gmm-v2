@@ -1,4 +1,5 @@
 import { formatCLP, sumNum } from '../lib/format';
+import { esMantencion } from '../lib/roles';
 import { Top } from '../components/Brand';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -40,7 +41,7 @@ export default function FailureDetail() {
   const costs = data.cost_docs.filter((c) => c.failure_id === f.id);
   const who = (pid: string) => data.profiles.find((p) => p.id === pid)?.nombre ?? '—';
   const isMant = can('mantenimiento');
-  const isAdmin = me?.rol === 'admin';
+  const isAdmin = esMantencion(me?.rol);
   const remove = async () => {
     const i = deletionImpact(f, data);
     const parts = [i.comentarios && `${i.comentarios} comentario(s) del historial (se borran)`, i.archivos && `${i.archivos} foto(s)/video(s) (se borran)`, i.costos && `${i.costos} documento(s) de costo (se conservan, sin vínculo a esta falla)`, i.ordenes && `${i.ordenes} orden(es) de trabajo (se conservan, sin vínculo)`].filter(Boolean);
@@ -108,7 +109,7 @@ export default function FailureDetail() {
           <div title="Horas hábiles entre el reporte y el inicio de la solución"><div className="muted">Respuesta de Mantención</div>{f.fecha_inicio_solucion || f.estado === 'abierto' ? hrs(responseHours(f, makeSchedOf(data.assets, data.areas)(f))) : '—'}{!f.fecha_inicio_solucion && f.estado === 'abierto' && ' (en espera)'}</div>
           <label className="f">Encargado asignado
             <select disabled={!isMant} value={f.encargado_id ?? ''} onChange={async (e) => { await update('failures', f.id, { encargado_id: e.target.value || null }); if (e.target.value) notifyEvent({ event: 'case_assigned', failure_id: f.id }); await reload(); }}>
-              <option value="">Sin asignar</option>{data.profiles.filter((p) => p.rol === 'mantenimiento' || p.rol === 'admin').map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              <option value="">Sin asignar</option>{data.profiles.filter((p) => esMantencion(p.rol)).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select></label>
         </div>
         <label className="f">Solución aplicada<textarea disabled={!isMant} placeholder={isMant ? 'Qué se hizo para resolverlo (se pide al marcar el caso como Resuelto)' : ''} defaultValue={f.nota_solucion} key={f.nota_solucion} onBlur={async (e) => { if (e.target.value !== f.nota_solucion) { await update('failures', f.id, { nota_solucion: e.target.value.trim() }); await reload(); } }} /></label>
