@@ -3,10 +3,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { ADMIN_ROLES, MANT_ROLES, noticeAreaAssigned, noticeCaseAssigned, noticeFailureCreated, noticeStatusChanged, type Notice } from './recipients.ts';
+import { groupPreventivePush, type PrevRow } from './preventive.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-dispatch-secret',
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const reject = (error: string, status: number, meta: Record<string, unknown> = {}) => {
@@ -15,21 +16,37 @@ const reject = (error: string, status: number, meta: Record<string, unknown> = {
 };
 const SUBJECT = 'https://gmm-glasstech-operaciones.vercel.app';
 const RECENT_MS = 10 * 60 * 1000;
-const INBOX_DAYS = 30;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const body = await req.json().catch(() => ({}));
+  const action = String(body.action ?? '');
+
+  // Despacho de avisos preventivos por push (Fase 7): lo pide el trabajo programado (pg_cron + pg_net) con el secreto
+  // compartido, o un usuario con sesión después de generar los avisos al abrir la App. Va antes de exigir sesión de usuario.
+  if (action === 'dispatch-preventive') {
+    const given = req.headers.get('x-dispatch-secret') ?? '';
+    let allowed = false;
+    if (given) {
+      const { data: secret } = await db.rpc('push_dispatch_secret');
+      allowed = typeof secret === 'string' && secret.length > 0 && sameSecret(given, secret);
+    } else {
+      const t = (req.headers.get('Authorization') ?? '').replace(/^Bearer /i, '');
+      const { data: u } = t ? await db.auth.getUser(t) : { data: null };
+      if (u?.user) allowed = !!(await db.from('profiles').select('id').eq('id', u.user.id).maybeSingle()).data;
+    }
+    if (!allowed) return reject('No autorizado', 401, { result: 'dispatch_no_autorizado' });
+    return json(await dispatchPreventive(db));
+  }
+
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /i, '');
   const { data: caller } = await db.auth.getUser(token);
   if (!caller?.user) return reject('No autenticado', 401, { result: 'no_autenticado' });
   const { data: me } = await db.from('profiles').select('id, rol').eq('id', caller.user.id).maybeSingle();
   if (!me) return reject('Sin perfil', 403, { result: 'sin_perfil', user: caller.user.id });
-
-  const body = await req.json().catch(() => ({}));
-  const action = String(body.action ?? '');
 
   // Claves VAPID: se crean una vez.
   const keys = async () => {
@@ -115,7 +132,9 @@ Deno.serve(async (req) => {
   // Bandeja de la App: el aviso queda guardado para cada destinatario aunque no tenga dispositivo o el push falle.
   const { error: inboxErr } = await db.from('notifications').insert(recipients.map((profile_id) => ({ profile_id, title: notice!.title, body: notice!.body, url: notice!.url, tag: notice!.tag })));
   if (inboxErr) console.error('bandeja', inboxErr.message);
-  await db.from('notifications').delete().lt('created', new Date(Date.now() - INBOX_DAYS * 86400000).toISOString()); // conserva solo los últimos días
+  // Poda de la bandeja: 30 días; no borra avisos prev: pendientes de push y conserva los prev: enviados 60 días.
+  const { error: pruneErr } = await db.rpc('prune_notifications');
+  if (pruneErr) console.error('poda', pruneErr.message);
 
   const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth, profile_id').in('profile_id', recipients);
   const withDevice = new Set((subs ?? []).map((s) => s.profile_id));
@@ -135,3 +154,80 @@ Deno.serve(async (req) => {
   if (dead.length) await db.from('push_subscriptions').delete().in('endpoint', dead);
   return finish({ sent, devices: subs.length, failed: errors.length, errors, dead: dead.length, sin_dispositivo: sinDispositivo, bandeja: !inboxErr });
 });
+
+/** Comparación en tiempo constante del secreto de despacho. */
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+type Db = ReturnType<typeof createClient>;
+
+/**
+ * Envía por push los avisos preventivos pendientes de la bandeja.
+ * - Fuera de 07:00–20:00 hora de Chile no envía nada (los avisos siguen pendientes).
+ * - claim_preventive_push solo reserva los avisos; push_sent_at se marca con finish_preventive_push
+ *   únicamente después de confirmar el envío (o si el destinatario no tiene dispositivos, o sus dispositivos ya no existen: 404/410).
+ * - Si todos los envíos de un grupo fallan por causa transitoria, se libera la reserva y se reintenta en la próxima pasada.
+ * - Un solo push por destinatario y plan aunque el plan haya generado dos avisos juntos.
+ */
+async function dispatchPreventive(db: Db): Promise<Record<string, unknown>> {
+  const { data: open, error: winErr } = await db.rpc('preventive_push_window_open');
+  if (winErr) { console.error('preventive_push_window_open', winErr.message); return { ok: false, error: winErr.message }; }
+  if (open !== true) {
+    const summary = { ok: true, skipped: 'fuera de horario (07:00–20:00 hora de Chile)', claimed: 0, sent: 0 };
+    console.log(JSON.stringify({ fn: 'send-push', event: 'dispatch-preventive', ...summary }));
+    return summary;
+  }
+  const { data: claimed, error } = await db.rpc('claim_preventive_push', { lim: 500 });
+  if (error) { console.error('claim_preventive_push', error.message); return { ok: false, error: error.message }; }
+  const rows = (claimed ?? []) as PrevRow[];
+  const summary: Record<string, unknown> = { ok: true, claimed: rows.length, groups: 0, sent: 0, devices: 0, confirmed: 0, released: 0 };
+  if (rows.length) {
+    const groups = groupPreventivePush(rows);
+    summary.groups = groups.length;
+    const people = [...new Set(rows.map((r) => r.profile_id))];
+    const { data: subs, error: subsErr } = await db.from('push_subscriptions').select('endpoint, p256dh, auth, profile_id').in('profile_id', people);
+    if (subsErr) {
+      await db.rpc('release_preventive_push', { ids: rows.map((r) => r.id) });
+      console.error('suscripciones', subsErr.message);
+      return { ok: false, error: subsErr.message };
+    }
+    summary.devices = subs?.length ?? 0;
+    const done: string[] = []; const retry: string[] = [];
+    if (subs?.length) {
+      let { data: k } = await db.from('push_config').select('public_key, private_key').eq('id', 1).maybeSingle();
+      if (!k) {
+        const nk = webpush.generateVAPIDKeys();
+        await db.from('push_config').upsert({ id: 1, public_key: nk.publicKey, private_key: nk.privateKey }, { onConflict: 'id', ignoreDuplicates: true });
+        ({ data: k } = await db.from('push_config').select('public_key, private_key').eq('id', 1).maybeSingle());
+      }
+      webpush.setVapidDetails(SUBJECT, k!.public_key, k!.private_key);
+      let sent = 0; const dead: string[] = [];
+      for (const g of groups) {
+        const mine = subs.filter((s) => s.profile_id === g.profile_id);
+        if (!mine.length) { done.push(...g.ids); continue; } // sin dispositivo: el aviso queda en la bandeja
+        const payload = JSON.stringify({ title: g.title, body: g.body, url: g.url, tag: g.tag });
+        let ok = 0; let transient = 0;
+        await Promise.all(mine.map(async (s) => {
+          try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: 'normal' }); ok++; sent++; }
+          catch (e) {
+            const code = (e as { statusCode?: number }).statusCode;
+            if (code === 404 || code === 410) dead.push(s.endpoint); else { transient++; console.error('push preventivo', code, (e as Error).message); }
+          }
+        }));
+        if (ok > 0 || transient === 0) done.push(...g.ids); else retry.push(...g.ids);
+      }
+      if (dead.length) await db.from('push_subscriptions').delete().in('endpoint', dead);
+      summary.sent = sent;
+    } else {
+      for (const g of groups) done.push(...g.ids);
+    }
+    if (done.length) { const { data: n } = await db.rpc('finish_preventive_push', { ids: done }); summary.confirmed = n ?? done.length; }
+    if (retry.length) { await db.rpc('release_preventive_push', { ids: retry }); summary.released = retry.length; }
+  }
+  console.log(JSON.stringify({ fn: 'send-push', event: 'dispatch-preventive', ...summary }));
+  return summary;
+}
