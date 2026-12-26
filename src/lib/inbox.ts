@@ -4,6 +4,25 @@ import { isDemo, supabase } from './db';
 /** Aviso guardado en la bandeja de la App (tabla notifications; lo crea la función send-push). */
 export interface Notice { id: string; title: string; body: string; url: string; created: string; read_at: string | null }
 
+let ultimoSyncPreventivo = 0;
+/**
+ * Genera los avisos preventivos internos (bandeja de la App, sin push) como máximo una vez cada 10 minutos.
+ * Si falta la migración 0018 o no hay red, no hace nada.
+ */
+export async function syncPreventiveAlerts(): Promise<number> {
+  if (isDemo || !supabase) return 0;
+  const ahora = Date.now();
+  if (ahora - ultimoSyncPreventivo < 10 * 60_000) return 0;
+  ultimoSyncPreventivo = ahora;
+  try {
+    const { data, error } = await supabase.rpc('sync_preventive_notifications');
+    if (error) return 0;
+    return typeof data === 'number' ? data : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const unreadCount = (items: Notice[]) => items.filter((n) => !n.read_at).length;
 
 /** «hace 5 min», «hace 3 h», «ayer» o la fecha. `now` se puede inyectar para probar. */
@@ -37,7 +56,8 @@ export function useInbox(profileId: string | undefined) {
 
   useEffect(() => {
     if (!enabled) { setItems([]); return; }
-    void refresh();
+    const syncAndRefresh = async () => { await syncPreventiveAlerts(); await refresh(); };
+    void syncAndRefresh();
     const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 60_000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
     const onSw = (e: MessageEvent) => { if (e.data?.type === 'gmm-push') void refresh(); }; // el service worker avisa que llegó un push

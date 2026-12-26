@@ -4,7 +4,8 @@ export type Severity = 'urgente' | 'informativo';
 export type FailureStatus = 'abierto' | 'en_revision' | 'gestion_compra' | 'resuelto' | 'cerrado';
 export type FailureKind = 'falla' | 'hallazgo';
 export type WOType = 'correctivo' | 'preventivo';
-export type WOStatus = 'pendiente' | 'en_curso' | 'completada';
+export type WOStatus = 'pendiente' | 'en_curso' | 'en_espera' | 'completada';
+export type PlanFrequency = 'semanal' | 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'imprevistos';
 
 /** `aprueba_solped`: aprueba las SOLPED (Jefe de Mantenimiento). `aprueba_oc`: aprueba las órdenes de compra antes de enviarlas al proveedor. */
 export interface Profile { id: string; nombre: string; email: string; rol: Role; aprueba_solped?: boolean; aprueba_oc?: boolean }
@@ -25,11 +26,27 @@ export interface Failure {
 export interface Feedback { id: string; failure_id: string; autor: string; comentario: string; estado: FailureStatus | null; fotos?: string[]; creado: string }
 export interface Plan {
   id: string; asset_id: string; nombre: string; tareas: string[]; frecuencia_dias: number;
-  proxima_fecha: string; responsable: string | null;
+  /** null solo en planes de frecuencia «imprevistos». */
+  proxima_fecha: string | null; responsable: string | null;
+  /** Fase 4: código opcional único (sin distinguir mayúsculas), frecuencia nominal y observaciones. */
+  codigo?: string | null; frecuencia?: PlanFrequency; observaciones?: string;
 }
 export interface WorkOrder {
   id: string; failure_id: string | null; plan_id: string | null; asset_id: string; tipo: WOType;
   asignado_a: string | null; estado: WOStatus; descripcion: string; creado: string; inicio: string | null; fin: string | null;
+  /** Fase 4: cierre (quién realizó y qué se hizo), espera y informe PDF archivado. */
+  completado_por?: string | null; resultado?: string; motivo_espera?: string; espera_desde?: string | null;
+  informe_pdf_path?: string | null; informe_pdf_generado?: string | null;
+}
+/** Comentario o evidencia de una orden de trabajo (hasta 3 fotos y 2 videos). */
+export interface WorkOrderComment {
+  id: string; work_order_id: string; autor: string | null; comentario: string; estado: WOStatus | null;
+  fotos: string[]; videos: string[]; creado: string;
+}
+/** Intervención preventiva imprevista: acción preventiva no planificada registrada sobre un activo. */
+export interface PreventiveIntervention {
+  id: string; asset_id: string; plan_id: string | null; tipo: 'imprevisto'; actividad: string; descripcion: string;
+  responsable: string | null; realizado_en: string; creado_por: string | null; creado: string;
 }
 export interface CostDoc {
   id: string; tipo: 'compra' | 'gasto' | 'factura'; numero: string; proveedor: string; monto: number;
@@ -73,13 +90,16 @@ export type MovTipo = 'importacion' | 'ajuste' | 'entrada' | 'consumo' | 'uso';
 export interface InventoryMovement {
   id: string; item_id: string; tipo: MovTipo; cantidad: number; failure_id: string | null; valor_unitario: number | null;
   nota: string; autor: string | null; creado: string;
-  /** Movimiento inverso: anula a otro (un repuesto quitado de una falla). */
+  /** Movimiento inverso: anula a otro (un repuesto quitado de una falla o de una OT). */
   anula_id?: string | null;
+  /** Fase 4: orden de trabajo donde se usó (excluyente con failure_id). */
+  work_order_id?: string | null;
 }
 
 export interface Tables {
   profiles: Profile; areas: Area; assets: Asset; assignments: Assignment; failures: Failure;
   feedback: Feedback; plans: Plan; work_orders: WorkOrder; cost_docs: CostDoc; solpeds: Solped;
   inventory_items: InventoryItem; inventory_movements: InventoryMovement;
+  work_order_comments: WorkOrderComment; preventive_interventions: PreventiveIntervention;
 }
 export type TableName = keyof Tables;

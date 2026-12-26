@@ -5,7 +5,7 @@ import { LIVE_TABLES, MIN_REFRESH_MS, REFRESH_EVERY_MS, debeRefrescar } from './
 import type { Profile, Tables, TableName } from './types';
 
 type Data = { [K in TableName]: Tables[K][] };
-const empty: Data = { profiles: [], areas: [], assets: [], assignments: [], failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [] };
+const empty: Data = { profiles: [], areas: [], assets: [], assignments: [], failures: [], feedback: [], plans: [], work_orders: [], cost_docs: [], solpeds: [], inventory_items: [], inventory_movements: [], work_order_comments: [], preventive_interventions: [] };
 /** Tablas que se cargan completas. Los movimientos del inventario (kardex) crecen sin límite: se leen al abrir un ítem o una falla (useMovimientos). */
 const NAMES = (Object.keys(empty) as TableName[]).filter((n) => n !== 'inventory_movements');
 
